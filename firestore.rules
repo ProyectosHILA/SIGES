@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentBatch(data, batchId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'fileName', 'year', 'month', 'periodLabel',
+          'enabled', 'sourceFormat', 'rawRowCount', 'totalAppointments',
+          'columnMapping', 'epsRows', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fileName', 'year', 'month', 'periodLabel',
+          'enabled', 'sourceFormat', 'rawRowCount', 'totalAppointments',
+          'columnMapping', 'epsRows', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == batchId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.year is int && data.year >= 2020 && data.year <= 2035
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 40
+        && data.enabled is bool
+        && data.sourceFormat in ['columnas_26', 'tabular_eps', 'transaccional']
+        && data.rawRowCount is int && data.rawRowCount >= 0 && data.rawRowCount <= 1000000
+        && data.totalAppointments is int && data.totalAppointments >= 0 && data.totalAppointments <= 10000000
+        && data.columnMapping is map && data.columnMapping.size() <= 32
+        && data.epsRows is list && data.epsRows.size() >= 1 && data.epsRows.size() <= 150
+        && data.epsRows[0] is map
+        && data.epsRows[0].keys().hasAll(['eps', 'total', 'specialties'])
+        && data.epsRows[0].keys().hasOnly(['eps', 'total', 'specialties'])
+        && data.epsRows[0].eps is string && data.epsRows[0].eps.size() >= 1 && data.epsRows[0].eps.size() <= 120
+        && data.epsRows[0].total is number && data.epsRows[0].total >= 0
+        && data.epsRows[0].specialties is map && data.epsRows[0].specialties.size() <= 24
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'institutionName', 'cutoffDayOfYear2026', 'workingDaysPerYear',
+          'hoursPerSpecialistYear', 'defaultGrowth2027Pct', 'specialtyMinutes',
+          'epsGrowthOverrides', 'savedColumnMapping', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'institutionName', 'cutoffDayOfYear2026', 'workingDaysPerYear',
+          'hoursPerSpecialistYear', 'defaultGrowth2027Pct', 'specialtyMinutes',
+          'epsGrowthOverrides', 'savedColumnMapping', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.institutionName is string && data.institutionName.size() >= 1 && data.institutionName.size() <= 140
+        && data.cutoffDayOfYear2026 is int && data.cutoffDayOfYear2026 >= 1 && data.cutoffDayOfYear2026 <= 365
+        && data.workingDaysPerYear is int && data.workingDaysPerYear >= 100 && data.workingDaysPerYear <= 365
+        && data.hoursPerSpecialistYear is int && data.hoursPerSpecialistYear >= 500 && data.hoursPerSpecialistYear <= 3000
+        && data.defaultGrowth2027Pct is number && data.defaultGrowth2027Pct >= -50 && data.defaultGrowth2027Pct <= 200
+        && data.specialtyMinutes is map && data.specialtyMinutes.size() <= 30
+        && data.epsGrowthOverrides is map && data.epsGrowthOverrides.size() <= 150
+        && data.savedColumnMapping is map && data.savedColumnMapping.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: users (PII isolated to owner) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: documentBatches ---
+    match /documentBatches/{batchId} {
+      allow get: if isValidId(batchId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(batchId)
+        && isVerified()
+        && isValidDocumentBatch(incoming(), batchId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(batchId)
+        && isVerified()
+        && isValidDocumentBatch(incoming(), batchId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle document enabled state
+          incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+          // Action: Update period metadata or notes
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'year', 'month', 'periodLabel', 'notes', 'updatedAt']) ||
+          // Action: Replace parsed Excel data
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName', 'year', 'month', 'periodLabel', 'sourceFormat',
+            'rawRowCount', 'totalAppointments', 'columnMapping', 'epsRows', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(batchId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: workspaceSettings ---
+    match /workspaceSettings/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidWorkspaceSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidWorkspaceSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update calculation parameters
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'institutionName', 'cutoffDayOfYear2026', 'workingDaysPerYear',
+            'hoursPerSpecialistYear', 'defaultGrowth2027Pct', 'specialtyMinutes',
+            'epsGrowthOverrides', 'updatedAt'
+          ]) ||
+          // Action: Save column mapping template
+          incoming().diff(existing()).affectedKeys().hasOnly(['savedColumnMapping', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+  }
+}

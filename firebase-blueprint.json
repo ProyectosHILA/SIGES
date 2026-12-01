@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated by owner UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "DocumentBatch": {
+      "title": "DocumentBatch",
+      "description": "Monthly uploaded Excel dataset (Columna1..Columna26) aggregated by EPS and specialty with enable/disable state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "year": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "periodLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "sourceFormat": {
+          "type": "string",
+          "enum": ["columnas_26", "tabular_eps", "transaccional"]
+        },
+        "rawRowCount": {
+          "type": "integer"
+        },
+        "totalAppointments": {
+          "type": "integer"
+        },
+        "columnMapping": {
+          "type": "object"
+        },
+        "epsRows": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fileName",
+        "year",
+        "month",
+        "periodLabel",
+        "enabled",
+        "sourceFormat",
+        "rawRowCount",
+        "totalAppointments",
+        "columnMapping",
+        "epsRows",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "User planning parameters for 2026 projection, 2027 quotas, specialist capacity, and saved Excel column mapping.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "institutionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cutoffDayOfYear2026": {
+          "type": "integer"
+        },
+        "workingDaysPerYear": {
+          "type": "integer"
+        },
+        "hoursPerSpecialistYear": {
+          "type": "integer"
+        },
+        "defaultGrowth2027Pct": {
+          "type": "number"
+        },
+        "specialtyMinutes": {
+          "type": "object"
+        },
+        "epsGrowthOverrides": {
+          "type": "object"
+        },
+        "savedColumnMapping": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "institutionName",
+        "cutoffDayOfYear2026",
+        "workingDaysPerYear",
+        "hoursPerSpecialistYear",
+        "defaultGrowth2027Pct",
+        "specialtyMinutes",
+        "epsGrowthOverrides",
+        "savedColumnMapping",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/documentBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/DocumentBatch" },
+      "description": "Uploaded monthly Excel datasets scoped by ownerId."
+    },
+    "/workspaceSettings/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Planning calculation parameters and saved Excel mapping per user."
+    }
+  }
+}

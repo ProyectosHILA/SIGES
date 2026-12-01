@@ -1,0 +1,6 @@
+{
+  "name": "SIGES EPS — Gestión Asistencial y Cupos",
+  "description": "Plataforma ejecutiva de inteligencia asistencial para consolidación mensual de citas por EPS, tablas tipo Excel digitalizadas, capacidad de especialistas y reportes gerenciales en la nube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
